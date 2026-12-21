@@ -1,1 +1,22 @@
+node_modules/
 
+.env
+.env.*
+!.env.example
+
+config/.env
+
+storage/backgrounds/*
+!storage/backgrounds/.gitkeep
+
+storage/final/*
+!storage/final/.gitkeep
+
+input/
+output/
+generated/
+backups/
+
+*.log
+.DS_Store
+coverage/
