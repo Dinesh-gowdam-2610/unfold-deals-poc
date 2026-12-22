@@ -1,15 +1,15 @@
 const fs=require('fs'),path=require('path');
-const {getEtsyListing}=require('./services/etsy-listing');
+const {getEtsyListing,getManualListing}=require('./services/etsy-listing');
 const {inferProduct}=require('./services/product-intelligence');
 const {createPrompts}=require('./services/prompt-engine');
 const {generateBackground}=require('./services/flux-engine');
 const {compositeOne}=require('./services/canvas-compositor');
 function args(){const a=process.argv.slice(2),o={};for(let i=0;i<a.length;i++){if(a[i].startsWith('--')){if(!a[i+1]||a[i+1].startsWith('--'))throw Error('Missing value for '+a[i]);o[a[i].slice(2)]=a[++i];}}return o;}
 async function main(){
- const a=args();if(!a.url)throw Error('Usage: npm run generate:ai -- --url "https://www.etsy.com/listing/..."');
+ const a=args();if(!a.url&&(!a.title||!a['image-url']))throw Error('Provide --url for automatic Etsy retrieval, or --title and --image-url for manual product input.');
  const runId=new Date().toISOString().replace(/[:.]/g,'-')+'-'+require('crypto').randomBytes(3).toString('hex');
  const imagePath=path.resolve('storage/uploads/product-'+runId+'.img');
- const listing=await getEtsyListing(a.url,imagePath);
+ const listing=a.url?await getEtsyListing(a.url,imagePath):await getManualListing({title:a.title,description:a.description||'',price:a.price||'',imageUrl:a['image-url']},imagePath);
  const logoPath=a.logo?path.resolve(a.logo):null;
  if(logoPath&&!fs.existsSync(logoPath))throw Error('Logo image not found: '+logoPath);
  const intel=await inferProduct({...listing,brand:'Unfold Deals',logoPath});
