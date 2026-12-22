@@ -22,8 +22,14 @@ async function downloadImage(url,out){
  fs.mkdirSync(path.dirname(out),{recursive:true});fs.writeFileSync(out,b);return out;
 }
 async function getEtsyListing(value,imagePath){
- let url;try{url=new URL(value);}catch{throw new Error('Enter a valid public Etsy listing URL.');}
- if(url.protocol!=='https:'||!['etsy.com','www.etsy.com'].includes(url.hostname)||!url.pathname.startsWith('/listing/'))throw new Error('Provide a public HTTPS Etsy listing URL in the form etsy.com/listing/...');
+ // Accept a raw URL or a Markdown link copied from a chat message.
+ let input=String(value||'').trim();
+ const markdown=input.match(/^\[[^\]]+\]\((https:\/\/[^\s)]+)\)$/i);
+ if(markdown)input=markdown[1];
+ let url;try{url=new URL(input);}catch{throw new Error('Enter a valid public Etsy listing URL (paste the URL itself, without surrounding text).');}
+ // Etsy supports locale-prefixed listing paths such as /in-en/listing/123...
+ const validListingPath=/^\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?listing\/\d+(?:\/|$)/i.test(url.pathname);
+ if(url.protocol!=='https:'||!['etsy.com','www.etsy.com'].includes(url.hostname)||!validListingPath)throw new Error('Provide a public HTTPS Etsy listing URL in the form etsy.com/listing/... or etsy.com/in-en/listing/...');
  const r=await fetch(url,{headers:{'User-Agent':'Mozilla/5.0 (compatible; UnfoldDeals/1.0)','Accept':'text/html'},redirect:'follow',signal:AbortSignal.timeout(30000)});
  if(!r.ok)throw new Error('Etsy listing could not be retrieved (HTTP '+r.status+'). Try later or use manual listing details.');
  const finalUrl=new URL(r.url);if(!['etsy.com','www.etsy.com'].includes(finalUrl.hostname))throw new Error('Etsy redirected outside Etsy; request stopped.');
