@@ -1,93 +1,19 @@
-const fs = require('fs');
-const path = require('path');
-const crypto = require('crypto');
-const { loadImage } = require('canvas');
-
-const DIRECTIONS = [
-  '01-hero-campaign',
-  '02-editorial-split',
-  '03-product-showcase',
-  '04-price-campaign',
-  '05-aspirational-story'
-];
-
-async function main() {
-  const args = process.argv.slice(2);
-  const runIndex = args.indexOf('--run-id');
-
-  if (runIndex === -1 || !args[runIndex + 1]) {
-    throw new Error('Usage: npm run validate:ai -- --run-id YOUR_RUN_ID');
-  }
-
-  const runId = args[runIndex + 1];
-
-  if (!/^[a-zA-Z0-9T_-]+$/.test(runId)) {
-    throw new Error('Invalid run ID.');
-  }
-
-  const backgrounds = path.resolve('storage/backgrounds', runId);
-  const outputs = path.resolve('storage/final', runId);
-
-  if (!fs.existsSync(backgrounds) || !fs.existsSync(outputs)) {
-    throw new Error(`Run folders not found for: ${runId}`);
-  }
-
-  let failures = 0;
-  const hashes = new Set();
-
-  function check(ok, message) {
-    console.log(`${ok ? 'PASS' : 'FAIL'}: ${message}`);
-    if (!ok) failures++;
-  }
-
-  for (let i = 0; i < 5; i++) {
-    const background = path.join(backgrounds, `${DIRECTIONS[i]}.jpg`);
-    const output = path.join(outputs, `unfold-deals-${i + 1}.png`);
-
-    check(fs.existsSync(background), `FLUX background ${i + 1} exists`);
-    check(fs.existsSync(output), `Final image ${i + 1} exists`);
-
-    if (fs.existsSync(background)) {
-      try {
-        const image = await loadImage(background);
-        check(image.width > 0 && image.height > 0,
-          `Background ${i + 1} is a readable image`);
-      } catch {
-        check(false, `Background ${i + 1} is a readable image`);
-      }
-    }
-
-    if (!fs.existsSync(output)) continue;
-
-    const buffer = fs.readFileSync(output);
-    const isPng = buffer.subarray(0, 8).equals(
-      Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])
-    );
-
-    check(isPng, `Final image ${i + 1} is PNG`);
-    if (!isPng) continue;
-
-    try {
-      const image = await loadImage(output);
-      check(image.width === 1200 && image.height === 1500,
-        `Final image ${i + 1} is 1200x1500`);
-    } catch {
-      check(false, `Final image ${i + 1} is readable`);
-    }
-
-    const hash = crypto.createHash('sha256').update(buffer).digest('hex');
-    check(!hashes.has(hash), `Final image ${i + 1} has unique content`);
-    hashes.add(hash);
-  }
-
-  check(hashes.size === 5, 'Five distinct final images exist');
-
-  console.log(`\nAI validation: ${failures === 0 ? 'PASS' : 'FAIL'} (${failures} failures)`);
-
-  if (failures) process.exitCode = 1;
+const fs=require('fs'),path=require('path'),crypto=require('crypto');
+const {loadImage}=require('canvas');
+async function main(){
+ const a=process.argv.slice(2),i=a.indexOf('--run-id');if(i<0||!a[i+1])throw Error('Usage: npm run validate:ai -- --run-id RUN_ID');
+ const id=a[i+1];if(!/^[a-zA-Z0-9T_-]+$/.test(id))throw Error('Invalid run ID.');
+ const bg=path.resolve('storage/backgrounds',id),out=path.resolve('storage/final',id);
+ if(!fs.existsSync(bg)||!fs.existsSync(out))throw Error('Run folders not found: '+id);
+ let failures=0;const hashes=new Set();const check=(ok,msg)=>{console.log((ok?'PASS: ':'FAIL: ')+msg);if(!ok)failures++;};
+ for(let n=1;n<=2;n++){
+  const b=path.join(bg,'creative-'+n+'.jpg'),p=path.join(out,'unfold-deals-'+n+'.png');
+  check(fs.existsSync(b),'Background '+n+' exists');check(fs.existsSync(p),'Final image '+n+' exists');
+  if(fs.existsSync(b)){try{const im=await loadImage(b);check(im.width>0&&im.height>0,'Background '+n+' is readable');}catch{check(false,'Background '+n+' is readable');}}
+  if(fs.existsSync(p)){const buf=fs.readFileSync(p),png=buf.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]));check(png,'Final image '+n+' is PNG');if(png){try{const im=await loadImage(p);check(im.width===1200&&im.height===1500,'Final image '+n+' is 1200x1500');}catch{check(false,'Final image '+n+' is readable');}}const h=crypto.createHash('sha256').update(buf).digest('hex');check(!hashes.has(h),'Final image '+n+' differs from other output');hashes.add(h);}
+ }
+ check(hashes.size===2,'Exactly two distinct final images exist');
+ const extras=fs.readdirSync(out).filter(x=>/^unfold-deals-\d+\.png$/.test(x));check(extras.length===2,'Output folder contains exactly two final PNGs');
+ console.log('\nAI validation: '+(failures?'FAIL':'PASS')+' ('+failures+' failures)');if(failures)process.exitCode=1;
 }
-
-main().catch(error => {
-  console.error('\nValidation error:', error.message);
-  process.exitCode = 1;
-});
+main().catch(e=>{console.error('Validation error:',e.message);process.exitCode=1;});
