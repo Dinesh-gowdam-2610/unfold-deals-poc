@@ -48,6 +48,8 @@ async function compositeOne(intel,item,bgPath,outPath){
  let titleY=cy;
  if(c.headline){titleY=lines(ctx,c.headline,cx,cy,cw,Math.min(58,Math.max(34,Math.floor(ch*.22))),C.white,'700',3,1.12,'Arial')+12;}
  lines(ctx,intel.productTitle,cx,titleY,cw,Math.min(32,Math.max(22,Math.floor(ch*.12))),'#F5F7FA','700',3,1.18,'Arial');
+ const supportY=titleY+Math.min(32,Math.max(22,Math.floor(ch*.12)))*3.2;
+ if(c.supportingCopy)lines(ctx,c.supportingCopy,cx,supportY,cw,18,'#E5EAF0','400',3,1.2,'Arial');
  const [bx,by,bw,bh]=benefitBox;
  if(Array.isArray(intel.keyBenefits)&&intel.keyBenefits.length){
   rounded(ctx,bx-12,by-32,bw+24,bh+28,16,'rgba(5,15,29,.66)');
