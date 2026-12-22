@@ -114,7 +114,7 @@ jobs:
             --brand "Unfold Deals" \
             "${LOGO_ARGS[@]}" 2>&1 | tee generation.log
 
-          RUN_ID="$(sed -n 's/^Run ID: //p' generation.log | head -n 1)"
+          RUN_ID="$(sed -n 's/^Run ID for validation: //p' generation.log | head -n 1)"
 
           if [ -z "$RUN_ID" ]; then
             echo "Could not find generation Run ID"
