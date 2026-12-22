@@ -1,102 +1,49 @@
-# Unfold Deals — AI Promotional Image Generator
+# Unfold Deals — AI Advertising Creative Generator
 
-Generate five premium promotional images for digital products and Etsy listings using Cloudflare Workers AI FLUX and Node.js Canvas.
+Generate **two product-specific Etsy advertising creatives** from a public Etsy listing URL. GPT analyses listing copy and the main product image, creates two distinct campaign concepts, and FLUX creates the photographic scenes. Node Canvas overlays the exact listing image and legible promotional copy.
 
-## Features
+## Workflow
 
-- Five distinct promotional layouts.
-- AI-generated photographic backgrounds using FLUX.1 Schnell.
-- Dynamic product title, description, price and features.
-- Product screenshot compositing.
-- Optional Unfold Deals logo.
-- Automatic image output and validation.
-- Separate output folders for each generation run.
+1. Enter a public Etsy listing URL in the GitHub Actions **Generate Unfold Deals Ads** workflow.
+2. The workflow retrieves public listing metadata and the primary image from Etsy.
+3. OpenAI analyses the listing text and image, then returns exactly two original creative concepts and layout coordinates.
+4. Cloudflare Workers AI FLUX generates the two background scenes.
+5. Canvas composites the real product screenshot, headline, benefits, price, and Unfold Deals branding.
+6. Validation checks both PNGs, dimensions, readability, and uniqueness. Final files and campaign analysis are uploaded as an artifact.
 
-## Technology
-
-- JavaScript
-- Node.js 20+
-- Node Canvas
-- Cloudflare Workers AI
-- FLUX.1 Schnell
+Etsy may restrict automated access. The workflow does not bypass CAPTCHA or access controls. If the listing page does not expose its title or image, generation stops with an actionable error.
 
 ## Requirements
 
-- Node.js 20 or later
-- npm
-- Cloudflare account
-- Cloudflare API token with Workers AI permissions
+- Node.js 20+
+- Cloudflare account and Workers AI API token
+- OpenAI API key with API access
 
-## Installation
+## GitHub Actions secrets
 
-```bash
+Configure repository secrets: \`OPENAI_API_KEY\`, \`CLOUDFLARE_ACCOUNT_ID\`, and \`CLOUDFLARE_API_TOKEN\`.
+
+API usage is billed by the respective providers. Syntax checks do not call OpenAI or FLUX. Running the manual generation workflow does.
+
+## Run locally
+
+\`\`\`bash
 npm ci
-```
+export OPENAI_API_KEY="..."
+export CLOUDFLARE_ACCOUNT_ID="..."
+export CLOUDFLARE_API_TOKEN="..."
+npm run generate:ai -- --url "https://www.etsy.com/listing/..."
+\`\`\`
 
-## Configuration
-
-Set these environment variables in your terminal:
-
-```bash
-export CLOUDFLARE_ACCOUNT_ID="YOUR_ACCOUNT_ID"
-export CLOUDFLARE_API_TOKEN="YOUR_API_TOKEN"
-```
-
-Never commit API credentials or `.env` files.
-
-## Generate Promotional Images
-
-Provide the product information and image path dynamically:
-
-```bash
-npm run generate:ai -- \
-  --title "Digital Budget Planner" \
-  --description "Manage your monthly budget and savings goals." \
-  --price "$9.99" \
-  --features "Monthly budget tracking,Savings tracker,Expense management" \
-  --format "Digital download" \
-  --image "/path/to/product-image.png" \
-  --brand "Unfold Deals" \
-  --logo "/path/to/logo.png"
-```
-
-The logo argument is optional.
-
-## Validate Generated Images
-
-Use the Run ID printed by the generator:
-
-```bash
-npm run validate:ai -- --run-id YOUR_RUN_ID
-```
+Optional logo: add \`--logo "/path/to/logo.png"\`. Validate with \`npm run validate:ai -- --run-id YOUR_RUN_ID\`.
 
 ## Output
 
-Generated backgrounds:
+- Backgrounds: \`storage/backgrounds/RUN_ID/\`
+- Two final 1200 × 1500 PNGs and \`campaign-analysis.json\`: \`storage/final/RUN_ID/\`
 
-`storage/backgrounds/RUN_ID/`
-
-Final promotional images:
-
-`storage/final/RUN_ID/`
-
-Each run produces five PNG images at 1200 × 1500 pixels.
-
-## Available Commands
-
-| Command                                       | Purpose                          |
-| --------------------------------------------- | -------------------------------- |
-| `npm ci`                                      | Install dependencies             |
-| `npm test`                                    | Run syntax checks                |
-| `npm run generate:ai`                         | Generate five promotional images |
-| `npm run validate:ai -- --run-id YOUR_RUN_ID` | Validate generated images        |
+Each run creates exactly two images. Scenes, art direction, copy, and composition are generated from the actual product, not a fixed five-layout set.
 
 ## Security
 
-- Keep Cloudflare credentials private.
-- Never commit API tokens.
-- Do not upload private product files or generated customer assets.
-
-## Project Status
-
-Local production package prepared. Cloudflare credentials and a live generation run are required to validate the complete AI workflow.
+Keep API keys in secrets or environment variables. Only public HTTPS Etsy listing URLs are accepted; image downloads are restricted to Etsy's image CDN. Etsy access checks are respected.
