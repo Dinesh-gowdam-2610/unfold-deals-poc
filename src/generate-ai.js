@@ -1,110 +1,31 @@
-const fs = require('fs');
-const path = require('path');
-
-const { inferProduct } = require('./services/product-intelligence');
-const { createPrompts } = require('./services/prompt-engine');
-const { generateBackground } = require('./services/flux-engine');
-const { compositeOne } = require('./services/canvas-compositor');
-
-function readArgs() {
-  const args = process.argv.slice(2);
-  const values = {};
-
-  for (let i = 0; i < args.length; i++) {
-    if (!args[i].startsWith('--')) continue;
-    const key = args[i].slice(2);
-    const value = args[i + 1];
-
-    if (!value || value.startsWith('--')) {
-      throw new Error(`Missing value for --${key}`);
-    }
-
-    values[key] = value;
-    i++;
-  }
-
-  return values;
+const fs=require('fs'),path=require('path');
+const {getEtsyListing}=require('./services/etsy-listing');
+const {inferProduct}=require('./services/product-intelligence');
+const {createPrompts}=require('./services/prompt-engine');
+const {generateBackground}=require('./services/flux-engine');
+const {compositeOne}=require('./services/canvas-compositor');
+function args(){const a=process.argv.slice(2),o={};for(let i=0;i<a.length;i++){if(a[i].startsWith('--')){if(!a[i+1]||a[i+1].startsWith('--'))throw Error('Missing value for '+a[i]);o[a[i].slice(2)]=a[++i];}}return o;}
+async function main(){
+ const a=args();if(!a.url)throw Error('Usage: npm run generate:ai -- --url "https://www.etsy.com/listing/..."');
+ const runId=new Date().toISOString().replace(/[:.]/g,'-')+'-'+require('crypto').randomBytes(3).toString('hex');
+ const imagePath=path.resolve('storage/uploads/product-'+runId+'.img');
+ const listing=await getEtsyListing(a.url,imagePath);
+ const logoPath=a.logo?path.resolve(a.logo):null;
+ if(logoPath&&!fs.existsSync(logoPath))throw Error('Logo image not found: '+logoPath);
+ const intel=await inferProduct({...listing,brand:'Unfold Deals',logoPath});
+ intel.price=listing.price||intel.price||'';intel.format=intel.format||'Digital download';
+ const prompts=createPrompts(intel);
+ const bgDir=path.resolve('storage/backgrounds',runId),outDir=path.resolve('storage/final',runId);
+ fs.mkdirSync(bgDir,{recursive:true});fs.mkdirSync(outDir,{recursive:true});
+ console.log('Run ID: '+runId);console.log('Product: '+intel.productTitle);console.log('Audience: '+intel.audience);
+ console.log('Generating exactly two product-specific advertising creatives.');
+ for(let i=0;i<2;i++){
+  const item=prompts[i],bg=path.join(bgDir,item.id+'.jpg'),out=path.join(outDir,'unfold-deals-'+(i+1)+'.png');
+  console.log('\n['+(i+1)+'/2] '+item.name);
+  const result=await generateBackground(item.prompt,bg);console.log('FLUX background saved ('+result.bytes+' bytes).');
+  await compositeOne(intel,item,bg,out,i);console.log('Final image saved: '+out);
+ }
+ fs.writeFileSync(path.join(outDir,'campaign-analysis.json'),JSON.stringify({category:intel.category,audience:intel.audience,positioning:intel.positioning,creatives:intel.creatives},null,2));
+ console.log('\nExactly two images generated.');console.log('Run ID for validation: '+runId);console.log('Final images: '+outDir);
 }
-
-function main() {
-  return run();
-}
-
-async function run() {
-  const args = readArgs();
-
-  if (!args.title) throw new Error('Please provide --title.');
-  if (!args.image) throw new Error('Please provide --image.');
-
-  const imagePath = path.resolve(args.image);
-  if (!fs.existsSync(imagePath)) {
-    throw new Error(`Product image not found: ${imagePath}`);
-  }
-
-  const logoPath = args.logo ? path.resolve(args.logo) : null;
-  if (logoPath && !fs.existsSync(logoPath)) {
-    throw new Error(`Logo image not found: ${logoPath}`);
-  }
-
-  let features = [];
-  if (args.features) {
-    try {
-      features = JSON.parse(args.features);
-      if (!Array.isArray(features)) throw new Error();
-    } catch {
-      features = args.features.split(',').map(x => x.trim()).filter(Boolean);
-    }
-  }
-
-  const product = {
-    title: args.title,
-    description: args.description || '',
-    shortDescription: args.description || '',
-    price: { display: args.price || '' },
-    features,
-    format: args.format || 'Digital download',
-    brand: args.brand || 'Unfold Deals',
-    imagePath,
-    logoPath
-  };
-
-  const intel = inferProduct(product);
-  const prompts = createPrompts(intel);
-
-  const runId = new Date().toISOString().replace(/[:.]/g, '-');
-  const backgroundDir = path.resolve('storage/backgrounds', runId);
-  const finalDir = path.resolve('storage/final', runId);
-
-  fs.mkdirSync(backgroundDir, { recursive: true });
-  fs.mkdirSync(finalDir, { recursive: true });
-
-  console.log(`Run ID: ${runId}`);
-  console.log(`Product category: ${intel.category}`);
-  console.log(`Generating ${prompts.length} promotional images.`);
-
-  for (let i = 0; i < prompts.length; i++) {
-    const item = prompts[i];
-    const backgroundPath = path.join(backgroundDir, `${item.id}.jpg`);
-    const finalPath = path.join(finalDir, `unfold-deals-${i + 1}.png`);
-
-    console.log(`\n[${i + 1}/5] ${item.name}`);
-    console.log('Generating background...');
-
-    const result = await generateBackground(item.prompt, backgroundPath);
-    console.log(`Background saved: ${result.outputPath} (${result.bytes} bytes)`);
-
-    console.log('Compositing product image and promotional text...');
-    await compositeOne(intel, item, backgroundPath, finalPath, i);
-
-    console.log(`Final image saved: ${finalPath}`);
-  }
-
-  console.log('\nAll five images generated.');
-  console.log(`Run ID for validation: ${runId}`);
-  console.log(`Final images: ${finalDir}`);
-}
-
-main().catch(error => {
-  console.error('\nAI generation failed:', error.message);
-  process.exit(1);
-});
+main().catch(e=>{console.error('\nGeneration failed:',e.message);process.exit(1);});
