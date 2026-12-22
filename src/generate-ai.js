@@ -4,7 +4,7 @@ const {inferProduct}=require('./services/product-intelligence');
 const {createPrompts}=require('./services/prompt-engine');
 const {generateBackground}=require('./services/flux-engine');
 const {compositeOne}=require('./services/canvas-compositor');
-function args(){const a=process.argv.slice(2),o={};for(let i=0;i<a.length;i++){if(a[i].startsWith('--')){if(!a[i+1]||a[i+1].startsWith('--'))throw Error('Missing value for '+a[i]);o[a[i].slice(2)]=a[++i];}}return o;}
+function args(){const a=process.argv.slice(2),o={};for(let i=0;i<a.length;i++){if(a[i].startsWith('--')){if(a[i+1]===undefined||a[i+1].startsWith('--'))throw Error('Missing value for '+a[i]);o[a[i].slice(2)]=a[++i];}}return o;}
 async function main(){
  const a=args();if(!a.url&&(!a.title||!a['image-url']))throw Error('Provide --url for automatic Etsy retrieval, or --title and --image-url for manual product input.');
  const runId=new Date().toISOString().replace(/[:.]/g,'-')+'-'+require('crypto').randomBytes(3).toString('hex');
