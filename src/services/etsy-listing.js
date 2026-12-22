@@ -16,7 +16,7 @@ function getProductJsonLd(html){
 }
 async function downloadImage(url,out){
  const u=new URL(url);if(u.protocol!=='https:'||!['i.etsystatic.com','etsystatic.com'].includes(u.hostname))throw new Error('Product image is not hosted on an approved Etsy image domain.');
- const r=await fetch(url,{signal:AbortSignal.timeout(30000)});if(!r.ok)throw new Error('Could not download Etsy product image (HTTP '+r.status+').');
+ const r=await fetch(url,{signal:AbortSignal.timeout(30000)});const finalUrl=new URL(r.url);if(finalUrl.protocol!=='https:'||!['i.etsystatic.com','etsystatic.com'].includes(finalUrl.hostname))throw new Error('Product image redirected outside the approved Etsy image domain.');if(!r.ok)throw new Error('Could not download Etsy product image (HTTP '+r.status+').');
  if(!(r.headers.get('content-type')||'').startsWith('image/'))throw new Error('Etsy did not return an image.');
  const b=Buffer.from(await r.arrayBuffer());if(b.length<1000||b.length>12582912)throw new Error('Product image must be between 1 KB and 12 MB.');
  fs.mkdirSync(path.dirname(out),{recursive:true});fs.writeFileSync(out,b);return out;
