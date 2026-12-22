@@ -2,9 +2,9 @@ const fs = require('fs');
 const path = require('path');
 function decode(v){return String(v||'').replace(/&amp;/g,'&').replace(/&quot;/g,'"').replace(/&#39;/g,"'").replace(/&lt;/g,'<').replace(/&gt;/g,'>');}
 function meta(html,key){
- for(const tag of html.matchAll(/<meta\\b[^>]*>/gi)){
+ for(const tag of html.matchAll(/<meta\b[^>]*>/gi)){
   const attrs={};
-  for(const a of tag[0].matchAll(/([\\w:-]+)\\s*=\\s*(?:"([^"]*)"|'([^']*)')/g))attrs[a[1].toLowerCase()]=a[2]??a[3]??'';
+  for(const a of tag[0].matchAll(/([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g))attrs[a[1].toLowerCase()]=a[2]??a[3]??'';
   if((attrs.property||attrs.name||'').toLowerCase()===key.toLowerCase())return decode(attrs.content||'');
  }
  return '';
