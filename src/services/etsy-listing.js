@@ -45,4 +45,15 @@ async function getEtsyListing(value,imagePath){
  await downloadImage(img,imagePath);
  return {title:decode(title).slice(0,240),description:decode(description).slice(0,5000),price,imagePath,listingUrl:url.toString()};
 }
-module.exports={getEtsyListing};
+async function getManualListing({title,description='',price='',imageUrl},imagePath){
+ const cleanTitle=String(title||'').trim();
+ const cleanDescription=String(description||'').trim();
+ const cleanPrice=String(price||'').trim();
+ if(cleanTitle.length<3||cleanTitle.length>240)throw new Error('Manual product title is required (3–240 characters).');
+ if(cleanDescription.length>5000)throw new Error('Manual product description must be 5,000 characters or fewer.');
+ if(cleanPrice.length>100)throw new Error('Manual product price must be 100 characters or fewer.');
+ if(!imageUrl)throw new Error('Manual mode requires a direct public product image URL.');
+ await downloadImage(String(imageUrl).trim(),imagePath);
+ return {title:cleanTitle,description:cleanDescription,price:cleanPrice,imagePath,listingUrl:'Manual product details'};
+}
+module.exports={getEtsyListing,getManualListing};
