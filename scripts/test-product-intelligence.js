@@ -35,7 +35,9 @@ async function main(){
   assert.equal(sent.messages[1].content[1].type,'image_url');
   assert.match(sent.messages[1].content[1].image_url.url,/^data:image\/png;base64,/);
   assert.equal(parseJson(' ```json\n{"ok":true}\n``` ').ok,true);
-  assert.throws(()=>validateIntel({...sample(),creatives:sample().creatives.slice(0,1)}),/exactly two/);
+  const oneConcept=validateIntel({...sample(),creatives:sample().creatives.slice(0,1)});
+  assert.equal(oneConcept.creatives.length,2);
+  assert.equal(oneConcept.creatives[1].id,'creative-2');
   const withoutLayouts=sample();
   withoutLayouts.creatives.forEach(creative=>delete creative.layout);
   const normalized=validateIntel(withoutLayouts);
@@ -43,6 +45,20 @@ async function main(){
   assert.deepEqual(normalized.creatives[1].layout.product,[0.08,0.26,0.42,0.54]);
   assert.notDeepEqual(normalized.creatives[0].layout.product,normalized.creatives[1].layout.product);
   assert.equal(parseJson({ok:true}).ok,true);
+  const incomplete={category:'Party game',productTitle:'Friendsmas Party Kit',shortDescription:'A Christmas party game kit',creatives:[{headline:'Make Friendsmas Fun'},{name:'Second concept'}]};
+  const completed=validateIntel(incomplete,{title:'Friendsmas Christmas Party Kit',description:'Printable party kit',price:'USD 5.00'});
+  assert.equal(completed.creatives.length,2);
+  assert.equal(completed.creatives[0].id,'creative-1');
+  assert.equal(completed.creatives[1].id,'creative-2');
+  assert.equal(completed.creatives[0].headline,'Make Friendsmas Fun');
+  assert.ok(completed.creatives.every(c=>c.name&&c.angle&&c.scene&&c.artDirection&&c.composition&&c.palette&&c.layout));
+  assert.equal(completed.price,'USD 5.00');
+  assert.equal(completed.brand,'Unfold Deals');
+  const sparse=validateIntel({creatives:[]},{title:'Source Listing Title',description:'Source listing description',price:'USD 7.00'});
+  assert.equal(sparse.productTitle,'Source Listing Title');
+  assert.equal(sparse.creatives.length,2);
+  console.log('PASS: Missing creative IDs and metadata are deterministically normalized');
+  console.log('PASS: Missing creative concepts and listing fields receive safe fallbacks');
   calls.length=0;
   global.fetch=async(url,options={})=>{
    calls.push({url:String(url),options});

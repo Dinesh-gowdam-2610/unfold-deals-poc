@@ -27,26 +27,58 @@ function defaultLayout(index){
  return {product:[0.08,0.26,0.42,0.54],copy:[0.55,0.16,0.38,0.25],benefits:[0.55,0.55,0.36,0.18],price:[0.55,0.82,0.35,0.08],darkOverlay:0.3};
 }
 
-function validateIntel(intel){
- if(!intel||typeof intel!=='object')throw new Error('AI analysis must be a JSON object.');
- const required=['category','audience','positioning','productTitle','shortDescription','keyBenefits','format','price','brand','creatives'];
- for(const key of required)if(!(key in intel))throw new Error('AI analysis is missing: '+key);
- if(!Array.isArray(intel.keyBenefits)||!Array.isArray(intel.creatives)||intel.creatives.length!==2)
-  throw new Error('AI must return keyBenefits and exactly two creative concepts.');
- for(const [index,c] of intel.creatives.entries()){
-  if(!c||typeof c!=='object')throw new Error('Creative '+(index+1)+' must be an object.');
+function textOr(value,fallback){
+ return typeof value==='string'&&value.trim()?value.trim():fallback;
+}
+function fallbackCreative(index,intel){
+ const title=textOr(intel.productTitle,'This digital product');
+ const description=textOr(intel.shortDescription,'A practical product designed for everyday use.');
+ const category=textOr(intel.category,'digital product');
+ return {
+  id:'creative-'+(index+1),
+  name:'Product campaign concept '+(index+1),
+  angle:index===0?'Product value and key benefit':'Product use case and buyer appeal',
+  headline:title,
+  supportingCopy:description,
+  scene:'A premium, product-appropriate commercial scene for '+category+', styled around the actual listing image.',
+  artDirection:'Photorealistic premium commercial photography with natural materials and controlled studio lighting.',
+  composition:'Keep the exact listing image prominent, with uncluttered negative space for readable campaign copy.',
+  palette:'A restrained palette sampled conceptually from the actual product image.',
+  layout:defaultLayout(index)
+ };
+}
+function validateIntel(intel,product={}){
+ if(!intel||typeof intel!=='object'||Array.isArray(intel))throw new Error('AI analysis must be a JSON object.');
+ // Treat model output as untrusted/incomplete data. Listing facts remain the source
+ // of truth and deterministic defaults complete optional creative metadata.
+ intel.category=textOr(intel.category,'Digital product');
+ intel.audience=textOr(intel.audience,'People interested in '+intel.category.toLowerCase());
+ intel.positioning=textOr(intel.positioning,'A useful, product-specific digital resource');
+ intel.productTitle=textOr(intel.productTitle,product.title||'Digital product');
+ intel.shortDescription=textOr(intel.shortDescription,product.description||intel.productTitle);
+ intel.keyBenefits=Array.isArray(intel.keyBenefits)?intel.keyBenefits.filter(v=>typeof v==='string'&&v.trim()).slice(0,5):[];
+ intel.format=textOr(intel.format,product.format||'Digital download');
+ intel.price=textOr(intel.price,product.price||'');
+ intel.brand='Unfold Deals';
+ const source=Array.isArray(intel.creatives)?intel.creatives:[];
+ intel.creatives=source.slice(0,2);
+ while(intel.creatives.length<2)intel.creatives.push(fallbackCreative(intel.creatives.length,intel));
+ intel.creatives=intel.creatives.map((raw,index)=>{
+  const c=raw&&typeof raw==='object'&&!Array.isArray(raw)?raw:{};
+  const fallback=fallbackCreative(index,intel);
   for(const key of ['id','name','angle','headline','supportingCopy','scene','artDirection','composition','palette'])
-   if(typeof c[key]!=='string'||!c[key].trim())throw new Error('Creative '+(index+1)+' is missing valid '+key+'.');
-  // Some vision-model responses omit the nested layout object. Supply two distinct,
-  // compositor-compatible placements rather than failing the entire campaign.
+   c[key]=textOr(c[key],fallback[key]);
+  // Always provide compositor-safe, distinct layouts, even when the model omits
+  // individual fields or returns malformed coordinates.
   if(!c.layout||typeof c.layout!=='object'||Array.isArray(c.layout))c.layout=defaultLayout(index);
-  const fallback=defaultLayout(index);
+  const layoutFallback=defaultLayout(index);
   for(const key of ['product','copy','price','benefits']){
    const box=c.layout[key];
-   if(!Array.isArray(box)||box.length!==4||!box.every(Number.isFinite)||box.some(n=>n<0||n>1)||box[2]<=0||box[3]<=0)c.layout[key]=fallback[key];
+   if(!Array.isArray(box)||box.length!==4||!box.every(Number.isFinite)||box.some(n=>n<0||n>1)||box[2]<=0||box[3]<=0)c.layout[key]=layoutFallback[key];
   }
-  if(!Number.isFinite(c.layout.darkOverlay)||c.layout.darkOverlay<0||c.layout.darkOverlay>1)c.layout.darkOverlay=fallback.darkOverlay;
- }
+  if(!Number.isFinite(c.layout.darkOverlay)||c.layout.darkOverlay<0||c.layout.darkOverlay>1)c.layout.darkOverlay=layoutFallback.darkOverlay;
+  return c;
+ });
  return intel;
 }
 
@@ -87,7 +119,7 @@ async function inferProduct(product){
  let intel;
  const firstOutput=extractModelText(data);
  try{
-  intel=validateIntel(parseJson(firstOutput));
+  intel=validateIntel(parseJson(firstOutput),product);
  }catch(firstError){
   // The vision model occasionally answers in prose instead of JSON. Recover using
   // a text model with Workers AI JSON mode; this endpoint/model supports JSON mode.
@@ -114,7 +146,7 @@ async function inferProduct(product){
   const repairData=await repairResponse.json();
   if(repairData&&repairData.success===false)
    throw new Error('Cloudflare JSON recovery failed: '+JSON.stringify(repairData.errors||repairData.messages||[]).slice(0,1000));
-  try{intel=validateIntel(parseJson(extractModelText(repairData)));}
+  try{intel=validateIntel(parseJson(extractModelText(repairData)),product);}
   catch(repairError){throw new Error('Could not validate Cloudflare product analysis after JSON recovery: '+repairError.message);}
  }
  intel.imagePath=product.imagePath;
