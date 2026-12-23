@@ -36,9 +36,16 @@ async function main(){
   assert.match(sent.messages[1].content[1].image_url.url,/^data:image\/png;base64,/);
   assert.equal(parseJson(' ```json\n{"ok":true}\n``` ').ok,true);
   assert.throws(()=>validateIntel({...sample(),creatives:sample().creatives.slice(0,1)}),/exactly two/);
+  const withoutLayouts=sample();
+  withoutLayouts.creatives.forEach(creative=>delete creative.layout);
+  const normalized=validateIntel(withoutLayouts);
+  assert.deepEqual(normalized.creatives[0].layout.product,[0.52,0.22,0.42,0.58]);
+  assert.deepEqual(normalized.creatives[1].layout.product,[0.08,0.26,0.42,0.54]);
+  assert.notDeepEqual(normalized.creatives[0].layout.product,normalized.creatives[1].layout.product);
   console.log('PASS: Cloudflare Workers AI product analysis (mocked; no network or AI credits)');
   console.log('PASS: Product image is sent to the vision model');
   console.log('PASS: Exactly two creative concepts are enforced');
+  console.log('PASS: Missing model layout guidance receives two distinct safe layouts');
   console.log('PASS: JSON parsing and validation');
  }finally{
   global.fetch=originalFetch;
