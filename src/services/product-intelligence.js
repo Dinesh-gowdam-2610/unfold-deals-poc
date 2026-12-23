@@ -62,7 +62,7 @@ async function inferProduct(product){
   'For each concept provide id, name, angle, headline, supportingCopy, scene, artDirection, composition, palette, and layout.',
   'For each creative, layout MUST be an object with product, copy, price and benefits. Each is a normalized [x,y,width,height] array, all four numbers between 0 and 1; darkOverlay is a number between 0 and 1.',
   'Use this exact layout shape in BOTH creative objects: "layout":{"product":[0.52,0.22,0.42,0.58],"copy":[0.06,0.15,0.39,0.25],"price":[0.06,0.82,0.38,0.08],"benefits":[0.06,0.58,0.38,0.18],"darkOverlay":0.25}. Adapt the coordinates for the scene and vary the placement between the two concepts.',
-  'Do not omit layout. Do not replace it with a prose description.');
+  'Do not omit layout. Do not replace it with a prose description.',
   'Scenes, art direction, lighting, palette, composition and marketing angle must fit this particular product. Avoid generic desk scenes unless appropriate.',
   'Never invent features, file counts, guarantees, reviews, discounts or claims. Headlines must be truthful and under 8 words.',
   'The generated background will contain no text, letters, numbers, logos, screens, UI or pseudo-writing; exact product screenshot and typography are composited later.',
