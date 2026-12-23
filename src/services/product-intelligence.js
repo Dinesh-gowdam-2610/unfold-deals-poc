@@ -14,13 +14,14 @@ function extractModelText(data){
  throw new Error('Cloudflare Workers AI returned no text response.');
 }
 
-function parseJson(text){
- const cleaned=text.replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,'').trim();
+function parseJson(value){
+ if(value&&typeof value==='object'&&!Array.isArray(value))return value;
+ if(typeof value!=='string')throw new Error('Cloudflare AI response did not contain text or a JSON object.');
+ const cleaned=value.replace(/^```(?:json)?\\s*/i,'').replace(/\\s*```$/,'').trim();
  const start=cleaned.indexOf('{'),end=cleaned.lastIndexOf('}');
  if(start<0||end<=start)throw new Error('Cloudflare AI response did not contain a JSON object.');
  return JSON.parse(cleaned.slice(start,end+1));
 }
-
 function defaultLayout(index){
  if(index===0)return {product:[0.52,0.22,0.42,0.58],copy:[0.06,0.15,0.39,0.25],benefits:[0.06,0.58,0.38,0.18],price:[0.06,0.82,0.38,0.08],darkOverlay:0.25};
  return {product:[0.08,0.26,0.42,0.54],copy:[0.55,0.16,0.38,0.25],benefits:[0.55,0.55,0.36,0.18],price:[0.55,0.82,0.35,0.08],darkOverlay:0.3};
