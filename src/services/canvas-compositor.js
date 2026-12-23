@@ -28,8 +28,16 @@ function lines(ctx,text,x,y,w,size,color,weight='400',maxLines=3,lineHeight=1.22
  ctx.fillStyle=color;ctx.font=weight+' '+size+'px '+family;out.forEach((t,i)=>ctx.fillText(t,x,y+i*size*lineHeight));return y+out.length*size*lineHeight;
 }
 function drawLogo(ctx,logo){
- if(logo){const s=Math.min(170/logo.width,52/logo.height);ctx.drawImage(logo,M,42,logo.width*s,logo.height*s);}
- else{ctx.fillStyle=C.green;ctx.fillRect(M,48,6,34);ctx.fillStyle=C.white;ctx.font='700 22px Arial';ctx.fillText('UNFOLD DEALS',M+18,74);}
+ if(logo){
+  const scale=Math.min(142/logo.width,148/logo.height);
+  const w=logo.width*scale,h=logo.height*scale;
+  const x=(W-w)/2,y=28;
+  ctx.save();ctx.shadowColor='rgba(0,0,0,.18)';ctx.shadowBlur=18;ctx.shadowOffsetY=5;
+  ctx.drawImage(logo,x,y,w,h);ctx.restore();
+ }else{
+  ctx.fillStyle=C.green;ctx.fillRect(M,48,6,34);ctx.fillStyle=C.white;
+  ctx.font='700 22px Arial';ctx.fillText('UNFOLD DEALS',M+18,74);
+ }
 }
 async function compositeOne(intel,item,bgPath,outPath){
  const bg=await loadImage(bgPath),productPath=path.resolve(intel.imagePath);
