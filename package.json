@@ -3,8 +3,9 @@
   "version": "1.0.0",
   "main": "index.js",
   "scripts": {
-    "test": "npm run check",
-    "check": "node --check src/generate-ai.js && node --check src/validate-ai.js && node --check src/services/etsy-listing.js && node --check src/services/product-intelligence.js && node --check src/services/prompt-engine.js && node --check src/services/flux-engine.js && node --check src/services/canvas-compositor.js",
+    "test": "npm run check && npm run test:listing",
+    "check": "node --check src/generate-ai.js && node --check src/validate-ai.js && node --check src/services/etsy-listing.js && node --check src/services/product-intelligence.js && node --check src/services/prompt-engine.js && node --check src/services/flux-engine.js && node --check src/services/canvas-compositor.js && node --check scripts/test-etsy-listing.js",
+    "test:listing": "node scripts/test-etsy-listing.js",
     "generate": "node src/generate-ai.js",
     "generate:ai": "node src/generate-ai.js",
     "validate:ai": "node src/validate-ai.js"
