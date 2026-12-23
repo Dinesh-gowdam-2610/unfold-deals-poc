@@ -18,6 +18,11 @@ function parseJson(text){
  return JSON.parse(cleaned.slice(start,end+1));
 }
 
+function defaultLayout(index){
+ if(index===0)return {product:[0.52,0.22,0.42,0.58],copy:[0.06,0.15,0.39,0.25],benefits:[0.06,0.58,0.38,0.18],price:[0.06,0.82,0.38,0.08],darkOverlay:0.25};
+ return {product:[0.08,0.26,0.42,0.54],copy:[0.55,0.16,0.38,0.25],benefits:[0.55,0.55,0.36,0.18],price:[0.55,0.82,0.35,0.08],darkOverlay:0.3};
+}
+
 function validateIntel(intel){
  if(!intel||typeof intel!=='object')throw new Error('AI analysis must be a JSON object.');
  const required=['category','audience','positioning','productTitle','shortDescription','keyBenefits','format','price','brand','creatives'];
@@ -25,9 +30,18 @@ function validateIntel(intel){
  if(!Array.isArray(intel.keyBenefits)||!Array.isArray(intel.creatives)||intel.creatives.length!==2)
   throw new Error('AI must return keyBenefits and exactly two creative concepts.');
  for(const [index,c] of intel.creatives.entries()){
-  for(const key of ['id','name','angle','headline','supportingCopy','scene','artDirection','composition','palette','layout'])
-   if(typeof c[key]!=='string'&&key!=='layout')throw new Error('Creative '+(index+1)+' is missing valid '+key+'.');
-  if(!c.layout||typeof c.layout!=='object')throw new Error('Creative '+(index+1)+' is missing layout guidance.');
+  if(!c||typeof c!=='object')throw new Error('Creative '+(index+1)+' must be an object.');
+  for(const key of ['id','name','angle','headline','supportingCopy','scene','artDirection','composition','palette'])
+   if(typeof c[key]!=='string'||!c[key].trim())throw new Error('Creative '+(index+1)+' is missing valid '+key+'.');
+  // Some vision-model responses omit the nested layout object. Supply two distinct,
+  // compositor-compatible placements rather than failing the entire campaign.
+  if(!c.layout||typeof c.layout!=='object'||Array.isArray(c.layout))c.layout=defaultLayout(index);
+  const fallback=defaultLayout(index);
+  for(const key of ['product','copy','price','benefits']){
+   const box=c.layout[key];
+   if(!Array.isArray(box)||box.length!==4||!box.every(Number.isFinite)||box.some(n=>n<0||n>1)||box[2]<=0||box[3]<=0)c.layout[key]=fallback[key];
+  }
+  if(!Number.isFinite(c.layout.darkOverlay)||c.layout.darkOverlay<0||c.layout.darkOverlay>1)c.layout.darkOverlay=fallback.darkOverlay;
  }
  return intel;
 }
@@ -46,7 +60,9 @@ async function inferProduct(product){
   'Return ONLY one valid JSON object. Do not use Markdown fences or commentary.',
   'Create exactly TWO substantially different, product-specific advertising concepts. Do not use a fixed template library.',
   'For each concept provide id, name, angle, headline, supportingCopy, scene, artDirection, composition, palette, and layout.',
-  'Each layout must contain product, copy, price, benefits as normalized [x,y,width,height] arrays between 0 and 1, plus darkOverlay as a number between 0 and 1.',
+  'For each creative, layout MUST be an object with product, copy, price and benefits. Each is a normalized [x,y,width,height] array, all four numbers between 0 and 1; darkOverlay is a number between 0 and 1.',
+  'Use this exact layout shape in BOTH creative objects: "layout":{"product":[0.52,0.22,0.42,0.58],"copy":[0.06,0.15,0.39,0.25],"price":[0.06,0.82,0.38,0.08],"benefits":[0.06,0.58,0.38,0.18],"darkOverlay":0.25}. Adapt the coordinates for the scene and vary the placement between the two concepts.',
+  'Do not omit layout. Do not replace it with a prose description.',
   'Scenes, art direction, lighting, palette, composition and marketing angle must fit this particular product. Avoid generic desk scenes unless appropriate.',
   'Never invent features, file counts, guarantees, reviews, discounts or claims. Headlines must be truthful and under 8 words.',
   'The generated background will contain no text, letters, numbers, logos, screens, UI or pseudo-writing; exact product screenshot and typography are composited later.',
