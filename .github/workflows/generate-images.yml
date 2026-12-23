@@ -52,8 +52,7 @@ jobs:
           curl --fail --location --silent --show-error --max-time 45 --max-filesize 5242880 "$LOGO_URL" -o brand-logo
       - name: Generate two AI-directed advertisements
         env:
-          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
-          OPENAI_MODEL: gpt-4.1-mini
+          CLOUDFLARE_VISION_MODEL: '@cf/meta/llama-3.2-11b-vision-instruct'
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           ETSY_KEYSTRING: ${{ secrets.ETSY_KEYSTRING }}
