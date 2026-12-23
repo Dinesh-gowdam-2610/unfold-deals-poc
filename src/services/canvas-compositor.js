@@ -12,6 +12,13 @@ function rect(v,fallback){
 function rounded(ctx,x,y,w,h,r,fill){ctx.fillStyle=fill;ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill();}
 function cover(ctx,img){const s=Math.max(W/img.width,H/img.height),w=img.width*s,h=img.height*s;ctx.drawImage(img,(W-w)/2,(H-h)/2,w,h);}
 function contain(ctx,img,x,y,w,h,pad=8){const s=Math.min((w-pad*2)/img.width,(h-pad*2)/img.height),dw=img.width*s,dh=img.height*s;ctx.drawImage(img,x+(w-dw)/2,y+(h-dh)/2,dw,dh);}
+function fitProductFrame(box,imgWidth,imgHeight,padding=16){
+ const [x,y,maxW,maxH]=box,aspect=imgWidth/imgHeight;
+ if(!Number.isFinite(aspect)||aspect<=0)throw Error('Product image has invalid dimensions.');
+ const frameW=Math.min(maxW,maxH*aspect),frameH=frameW/aspect;
+ const frameX=x+(maxW-frameW)/2,frameY=y+(maxH-frameH)/2;
+ return {x:frameX,y:frameY,w:frameW,h:frameH,padding};
+}
 function lines(ctx,text,x,y,w,size,color,weight='400',maxLines=3,lineHeight=1.22,family='Arial'){
  const words=String(text||'').trim().split(/\s+/).filter(Boolean);if(!words.length)return y;
  let current='',out=[];ctx.font=weight+' '+size+'px '+family;
@@ -39,10 +46,17 @@ async function compositeOne(intel,item,bgPath,outPath){
  const logoPath=intel.logoPath?path.resolve(intel.logoPath):null;
  const logo=logoPath&&fs.existsSync(logoPath)?await loadImage(logoPath):null;
  drawLogo(ctx,logo);
- const [px,py,pw,ph]=productBox;
- ctx.save();ctx.shadowColor='rgba(0,0,0,.28)';ctx.shadowBlur=34;ctx.shadowOffsetY=14;
- rounded(ctx,px,py,pw,ph,24,'#FFFFFF');ctx.restore();
- ctx.save();ctx.beginPath();ctx.roundRect(px,py,pw,ph,24);ctx.clip();contain(ctx,product,px,py,pw,ph,22);ctx.restore();
+ const frame=fitProductFrame(productBox,product.width,product.height,16);
+ const {x:px,y:py,w:pw,h:ph,padding}=frame;
+ // Size the product card to the source artwork's real aspect ratio. A fixed portrait
+ // card around a landscape Etsy preview creates large, empty white bands.
+ ctx.save();ctx.shadowColor='rgba(0,0,0,.24)';ctx.shadowBlur=28;ctx.shadowOffsetY=10;
+ rounded(ctx,px,py,pw,ph,20,'#FFFDF8');ctx.restore();
+ ctx.save();ctx.beginPath();ctx.roundRect(px,py,pw,ph,20);ctx.clip();
+ contain(ctx,product,px,py,pw,ph,padding);
+ ctx.restore();
+ ctx.strokeStyle='rgba(16,32,51,.08)';ctx.lineWidth=2;
+ ctx.beginPath();ctx.roundRect(px,py,pw,ph,20);ctx.stroke();
  const [cx,cy,cw,ch]=copyBox;
  rounded(ctx,cx-14,cy-55,cw+28,ch+65,18,'rgba(5,15,29,.62)');
  let titleY=cy;
@@ -63,4 +77,4 @@ async function compositeOne(intel,item,bgPath,outPath){
  ctx.fillStyle=C.white;ctx.font='600 15px Arial';ctx.fillText((intel.format||'DIGITAL DOWNLOAD').toUpperCase()+'  •  INSTANT ACCESS',qx,qy+size*.72+28);
  fs.mkdirSync(path.dirname(outPath),{recursive:true});fs.writeFileSync(outPath,canvas.toBuffer('image/png'));return outPath;
 }
-module.exports={compositeOne};
+module.exports={compositeOne,fitProductFrame};
