@@ -42,6 +42,19 @@ async function main(){
   assert.deepEqual(normalized.creatives[0].layout.product,[0.52,0.22,0.42,0.58]);
   assert.deepEqual(normalized.creatives[1].layout.product,[0.08,0.26,0.42,0.54]);
   assert.notDeepEqual(normalized.creatives[0].layout.product,normalized.creatives[1].layout.product);
+  assert.equal(parseJson({ok:true}).ok,true);
+  calls.length=0;
+  global.fetch=async(url,options={})=>{
+   calls.push({url:String(url),options});
+   if(calls.length===1)return {ok:true,status:200,json:async()=>({success:true,result:{response:'I will analyse the listing and prepare two concepts.'}})};
+   return {ok:true,status:200,json:async()=>({success:true,result:{response:sample()}})};
+  };
+  const recovered=await inferProduct({title:'Sample Planner',description:'A digital planner',price:'USD 9.99',imagePath});
+  assert.equal(recovered.creatives.length,2);
+  assert.equal(calls.length,2);
+  assert.match(calls[1].url,/llama-3\\.3-70b-instruct-fp8-fast/);
+  assert.deepEqual(JSON.parse(calls[1].options.body).response_format,{type:'json_object'});
+  console.log('PASS: Non-JSON vision output recovers through structured JSON mode (mocked; no AI credits)');
   console.log('PASS: Cloudflare Workers AI product analysis (mocked; no network or AI credits)');
   console.log('PASS: Product image is sent to the vision model');
   console.log('PASS: Exactly two creative concepts are enforced');
