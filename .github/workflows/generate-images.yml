@@ -3,8 +3,24 @@ on:
   workflow_dispatch:
     inputs:
       product_url:
-        description: Public Etsy listing URL
-        required: true
+        description: Etsy listing URL (automatic API mode; leave blank for manual fallback)
+        required: false
+        type: string
+      product_title:
+        description: Product title (manual fallback mode)
+        required: false
+        type: string
+      product_description:
+        description: Product description and key details (manual fallback mode)
+        required: false
+        type: string
+      product_price:
+        description: Display price including currency (manual fallback mode; optional)
+        required: false
+        type: string
+      product_image_url:
+        description: Direct HTTPS Etsy image URL (manual fallback mode)
+        required: false
         type: string
       logo_url:
         description: Optional HTTPS URL of Unfold Deals logo
@@ -25,6 +41,8 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libcairo2-dev libjpeg-dev libpango1.0-dev libgif-dev librsvg2-dev
       - run: npm ci
+      - name: Run offline checks
+        run: npm test
       - name: Download optional brand logo
         if: ${{ inputs.logo_url != '' }}
         env:
@@ -32,19 +50,39 @@ jobs:
         run: |
           node -e "const u=new URL(process.env.LOGO_URL);if(u.protocol!=='https:')process.exit(1)"
           curl --fail --location --silent --show-error --max-time 45 --max-filesize 5242880 "$LOGO_URL" -o brand-logo
-      - name: Generate two AI-directed Etsy advertisements
+      - name: Generate two AI-directed advertisements
         env:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           OPENAI_MODEL: gpt-4.1-mini
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ETSY_KEYSTRING: ${{ secrets.ETSY_KEYSTRING }}
+          ETSY_SHARED_SECRET: ${{ secrets.ETSY_SHARED_SECRET }}
           PRODUCT_URL: ${{ inputs.product_url }}
+          PRODUCT_TITLE: ${{ inputs.product_title }}
+          PRODUCT_DESCRIPTION: ${{ inputs.product_description }}
+          PRODUCT_PRICE: ${{ inputs.product_price }}
+          PRODUCT_IMAGE_URL: ${{ inputs.product_image_url }}
         run: |
-          set -o pipefail
-          if [ -f brand-logo ]; then
-            npm run generate:ai -- --url "$PRODUCT_URL" --logo "$PWD/brand-logo" 2>&1 | tee generation.log
+          set -euo pipefail
+          if [ -n "$PRODUCT_URL" ]; then
+            echo "Mode: Etsy API (key only)"
+            if [ -f brand-logo ]; then
+              npm run generate:ai -- --url "$PRODUCT_URL" --logo "$PWD/brand-logo" 2>&1 | tee generation.log
+            else
+              npm run generate:ai -- --url "$PRODUCT_URL" 2>&1 | tee generation.log
+            fi
           else
-            npm run generate:ai -- --url "$PRODUCT_URL" 2>&1 | tee generation.log
+            echo "Mode: manual product details fallback"
+            if [ -z "$PRODUCT_TITLE" ] || [ -z "$PRODUCT_IMAGE_URL" ]; then
+              echo "Manual mode requires product_title and product_image_url."
+              exit 1
+            fi
+            if [ -f brand-logo ]; then
+              npm run generate:ai -- --title "$PRODUCT_TITLE" --description "$PRODUCT_DESCRIPTION" --price "$PRODUCT_PRICE" --image-url "$PRODUCT_IMAGE_URL" --logo "$PWD/brand-logo" 2>&1 | tee generation.log
+            else
+              npm run generate:ai -- --title "$PRODUCT_TITLE" --description "$PRODUCT_DESCRIPTION" --price "$PRODUCT_PRICE" --image-url "$PRODUCT_IMAGE_URL" 2>&1 | tee generation.log
+            fi
           fi
           RUN_ID="$(sed -n 's/^Run ID for validation: //p' generation.log | tail -n 1)"
           if [ -z "$RUN_ID" ]; then echo "Could not find generation Run ID"; exit 1; fi
