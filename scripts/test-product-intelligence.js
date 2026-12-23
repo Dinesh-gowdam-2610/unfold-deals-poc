@@ -35,7 +35,9 @@ async function main(){
   assert.equal(sent.messages[1].content[1].type,'image_url');
   assert.match(sent.messages[1].content[1].image_url.url,/^data:image\/png;base64,/);
   assert.equal(parseJson(' ```json\n{"ok":true}\n``` ').ok,true);
-  assert.throws(()=>validateIntel({...sample(),creatives:sample().creatives.slice(0,1)}),/exactly two/);
+  const oneConcept=validateIntel({...sample(),creatives:sample().creatives.slice(0,1)});
+  assert.equal(oneConcept.creatives.length,2);
+  assert.equal(oneConcept.creatives[1].id,'creative-2');
   const withoutLayouts=sample();
   withoutLayouts.creatives.forEach(creative=>delete creative.layout);
   const normalized=validateIntel(withoutLayouts);
