@@ -53,7 +53,7 @@ async function inferProduct(product){
   'Required JSON keys: category, audience, positioning, productTitle, shortDescription, keyBenefits (array), format, price, brand, creatives (array of exactly two objects).',
   'Listing facts: '+JSON.stringify({title:product.title,description:product.description,price:product.price,format:product.format||'Digital download',brand:'Unfold Deals'})
  ].join('\n');
- const url='https://api.cloudflare.com/client/v4/accounts/'+encodeURIComponent(accountId)+'/ai/run/'+encodeURIComponent(model);
+ const url='https://api.cloudflare.com/client/v4/accounts/'+encodeURIComponent(accountId)+'/ai/run/'+model;
  const response=await fetch(url,{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({
   messages:[{role:'system',content:'You produce precise, valid JSON for ecommerce advertising workflows.'},{role:'user',content:[{type:'text',text:prompt},{type:'image_url',image_url:{url:imageUrl}}]}],
   max_tokens:3500,temperature:0.7
