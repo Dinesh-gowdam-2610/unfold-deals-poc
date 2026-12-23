@@ -1,0 +1,23 @@
+name: Test Etsy API Access
+on:
+  workflow_dispatch:
+    inputs:
+      product_url:
+        description: Public Etsy listing URL to test
+        required: true
+        type: string
+jobs:
+  test-etsy-api:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Test Etsy listing endpoints using API key only
+        env:
+          ETSY_KEYSTRING: ${{ secrets.ETSY_KEYSTRING }}
+          ETSY_SHARED_SECRET: ${{ secrets.ETSY_SHARED_SECRET }}
+          PRODUCT_URL: ${{ inputs.product_url }}
+        run: node scripts/test-etsy-api.js
