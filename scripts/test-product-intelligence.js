@@ -29,7 +29,7 @@ async function main(){
   assert.equal(result.productTitle,'Sample Planner');
   assert.equal(result.imagePath,imagePath);
   assert.equal(calls.length,1);
-  assert.match(calls[0].url,/api\.cloudflare\.com\/client\/v4\/accounts\/test-account\/ai\/run\/@cf%2Fmeta%2Fllama-3\.2-11b-vision-instruct/);
+  assert.match(calls[0].url,/api\.cloudflare\.com\/client\/v4\/accounts\/test-account\/ai\/run\/@cf\/meta\/llama-3\.2-11b-vision-instruct/);
   assert.equal(calls[0].options.headers.Authorization,'Bearer test-token');
   const sent=JSON.parse(calls[0].options.body);
   assert.equal(sent.messages[1].content[1].type,'image_url');
