@@ -2,16 +2,18 @@ const API_BASE = 'https://api.etsy.com/v3/application';
 
 function listingIdFromUrl(value) {
   let input = String(value || '').trim();
-  const markdown = input.match(/^\\[[^\\]]+\\]\\((https:\\/\\/[^\\s)]+)\\)$/i);
-  if (markdown) input = markdown[1];
+  const open = input.lastIndexOf('](');
+  if (input.startsWith('[') && open > 0 && input.endsWith(')')) input = input.slice(open + 2, -1);
   let url;
   try { url = new URL(input); } catch { throw new Error('Enter a valid Etsy listing URL.'); }
   if (url.protocol !== 'https:' || !['etsy.com', 'www.etsy.com'].includes(url.hostname)) {
     throw new Error('Only HTTPS Etsy listing URLs are accepted.');
   }
-  const match = url.pathname.match(/^\\/(?:[a-z]{2}(?:-[a-z]{2})?\\/)?listing\\/(\\d+)(?:\\/|$)/i);
-  if (!match) throw new Error('Could not extract a listing ID from the Etsy URL.');
-  return match[1];
+  const segments = url.pathname.split('/').filter(Boolean);
+  const listingIndex = segments.findIndex(segment => segment.toLowerCase() === 'listing');
+  const id = listingIndex >= 0 ? segments[listingIndex + 1] : '';
+  if (!id || !/^\d+$/.test(id)) throw new Error('Could not extract a listing ID from the Etsy URL.');
+  return id;
 }
 
 async function request(path, apiKey) {
@@ -39,7 +41,7 @@ async function main() {
     request('/listings/' + id, apiKey)
   ]);
 
-  console.log('\\nIMAGE ENDPOINT (API key only)');
+  console.log('\nIMAGE ENDPOINT (API key only)');
   console.log('HTTP status:', images.status);
   if (images.ok) {
     const records = Array.isArray(images.data?.results) ? images.data.results : (Array.isArray(images.data) ? images.data : []);
@@ -49,7 +51,7 @@ async function main() {
     console.log('Response:', images.body);
   }
 
-  console.log('\\nLISTING DETAILS ENDPOINT (API key only)');
+  console.log('\nLISTING DETAILS ENDPOINT (API key only)');
   console.log('HTTP status:', listing.status);
   if (listing.ok) {
     const item = listing.data || {};
@@ -65,7 +67,7 @@ async function main() {
   }
 
   if (!images.ok) throw new Error('The image endpoint test failed with HTTP ' + images.status + '.');
-  console.log('\\nImage endpoint test passed. No GPT or FLUX calls were made.');
+  console.log('\nImage endpoint test passed. No GPT or FLUX calls were made.');
 }
 
 main().catch(error => { console.error('API test failed:', error.message); process.exit(1); });
