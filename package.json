@@ -3,13 +3,14 @@
   "version": "1.0.0",
   "main": "index.js",
   "scripts": {
-    "test": "npm run check && npm run test:listing && npm run test:product-intelligence",
-    "check": "node --check src/generate-ai.js && node --check src/validate-ai.js && node --check src/services/etsy-listing.js && node --check src/services/product-intelligence.js && node --check src/services/prompt-engine.js && node --check src/services/flux-engine.js && node --check src/services/canvas-compositor.js && node --check scripts/test-etsy-listing.js && node --check scripts/test-product-intelligence.js",
+    "test": "npm run check && npm run test:listing && npm run test:product-intelligence && npm run test:canvas-compositor",
+    "check": "node --check src/generate-ai.js && node --check src/validate-ai.js && node --check src/services/etsy-listing.js && node --check src/services/product-intelligence.js && node --check src/services/prompt-engine.js && node --check src/services/flux-engine.js && node --check src/services/canvas-compositor.js && node --check scripts/test-etsy-listing.js && node --check scripts/test-product-intelligence.js && node --check scripts/test-canvas-compositor.js",
     "test:listing": "node scripts/test-etsy-listing.js",
     "generate": "node src/generate-ai.js",
     "generate:ai": "node src/generate-ai.js",
     "validate:ai": "node src/validate-ai.js",
-    "test:product-intelligence": "node scripts/test-product-intelligence.js"
+    "test:product-intelligence": "node scripts/test-product-intelligence.js",
+    "test:canvas-compositor": "node scripts/test-canvas-compositor.js"
   },
   "keywords": [],
   "author": "",
