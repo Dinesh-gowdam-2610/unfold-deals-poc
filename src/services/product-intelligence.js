@@ -17,7 +17,7 @@ function extractModelText(data){
 function parseJson(value){
  if(value&&typeof value==='object'&&!Array.isArray(value))return value;
  if(typeof value!=='string')throw new Error('Cloudflare AI response did not contain text or a JSON object.');
- const cleaned=value.replace(/^```(?:json)?\\s*/i,'').replace(/\\s*```$/,'').trim();
+ const cleaned=value.replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,'').trim();
  const start=cleaned.indexOf('{'),end=cleaned.lastIndexOf('}');
  if(start<0||end<=start)throw new Error('Cloudflare AI response did not contain a JSON object.');
  return JSON.parse(cleaned.slice(start,end+1));
@@ -91,8 +91,6 @@ async function inferProduct(product){
  }catch(firstError){
   // The vision model occasionally answers in prose instead of JSON. Recover using
   // a text model with Workers AI JSON mode; this endpoint/model supports JSON mode.
-  if(!/did not contain a JSON object|did not contain text or a JSON object/i.test(firstError.message))
-   throw new Error('Could not validate Cloudflare product analysis: '+firstError.message);
   const repairModel=process.env.CLOUDFLARE_JSON_MODEL||'@cf/meta/llama-3.3-70b-instruct-fp8-fast';
   const repairUrl='https://api.cloudflare.com/client/v4/accounts/'+encodeURIComponent(accountId)+'/ai/run/'+repairModel;
   const repairPrompt=[
@@ -104,7 +102,7 @@ async function inferProduct(product){
    'If the supplied analysis is unusable, create conservative concepts using only the listing facts. Keep the two concepts distinct.',
    'Listing facts: '+JSON.stringify({title:product.title,description:product.description,price:product.price,format:product.format||'Digital download',brand:'Unfold Deals'}),
    'Initial vision-model output: '+(typeof firstOutput==='string'?firstOutput:JSON.stringify(firstOutput))
-  ].join('\\n');
+  ].join('\n');
   const repairResponse=await fetch(repairUrl,{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({
    messages:[{role:'system',content:'Return only a valid JSON object. Follow the requested structure exactly.'},{role:'user',content:repairPrompt}],
    response_format:{type:'json_object'},max_tokens:3500,temperature:0.2
