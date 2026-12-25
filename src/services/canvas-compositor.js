@@ -1,88 +1,91 @@
 const fs=require('fs'),path=require('path');
 const {createCanvas,loadImage}=require('canvas');
-const W=1200,H=1500,M=64;
-const C={white:'#FFFFFF',ink:'#102033',green:'#10B981',cream:'#F7F5EF'};
-function rect(v,fallback){
- if(!Array.isArray(v)||v.length!==4||!v.every(Number.isFinite))return fallback;
- let [x,y,w,h]=v.map(n=>Math.max(0,Math.min(1,n)));
- if(w<.05||h<.035)return fallback;
- x=Math.min(x,1-w);y=Math.min(y,1-h);
- return [x*W,y*H,w*W,h*H];
-}
+const W=1200,H=1500;
+const C={white:'#FFFFFF',ink:'#102033',green:'#10B981,cream:'#F7F5EF'};
 function rounded(ctx,x,y,w,h,r,fill){ctx.fillStyle=fill;ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill();}
 function cover(ctx,img){const s=Math.max(W/img.width,H/img.height),w=img.width*s,h=img.height*s;ctx.drawImage(img,(W-w)/2,(H-h)/2,w,h);}
-function contain(ctx,img,x,y,w,h,pad=8){const s=Math.min((w-pad*2)/img.width,(h-pad*2)/img.height),dw=img.width*s,dh=img.height*s;ctx.drawImage(img,x+(w-dw)/2,y+(h-dh)/2,dw,dh);}
+function contain(ctx,img,x,y,w,h,pad=12){const s=Math.min((w-pad*2)/img.width,(h-pad*2)/img.height),dw=img.width*s,dh=img.height*s;ctx.drawImage(img,x+(w-dw)/2,y+(h-dh)/2,dw,dh);}
 function fitProductFrame(box,imgWidth,imgHeight,padding=16){
  const [x,y,maxW,maxH]=box,aspect=imgWidth/imgHeight;
  if(!Number.isFinite(aspect)||aspect<=0)throw Error('Product image has invalid dimensions.');
- const frameW=Math.min(maxW,maxH*aspect),frameH=frameW/aspect;
- const frameX=x+(maxW-frameW)/2,frameY=y+(maxH-frameH)/2;
- return {x:frameX,y:frameY,w:frameW,h:frameH,padding};
+ const scale=Math.min((maxW-padding*2)/imgWidth,(maxH-padding*2)/imgHeight);
+ const w=imgWidth*scale+padding*2,h=imgHeight*scale+padding*2;
+ return {x:x+(maxW-w)/2,y:y+(maxH-h)/2,w,h,padding};
 }
-function lines(ctx,text,x,y,w,size,color,weight='400',maxLines=3,lineHeight=1.22,family='Arial'){
- const words=String(text||'').trim().split(/\s+/).filter(Boolean);if(!words.length)return y;
- let current='',out=[];ctx.font=weight+' '+size+'px '+family;
- for(const word of words){const next=current?current+' '+word:word;if(ctx.measureText(next).width>w&&current){out.push(current);current=word;}else current=next;}
- if(current)out.push(current);
- if(out.length>maxLines){out=out.slice(0,maxLines);let last=out[maxLines-1];while(last.length&&ctx.measureText(last+'…').width>w)last=last.slice(0,-1);out[maxLines-1]=last.trim()+'…';}
- ctx.fillStyle=color;ctx.font=weight+' '+size+'px '+family;out.forEach((t,i)=>ctx.fillText(t,x,y+i*size*lineHeight));return y+out.length*size*lineHeight;
+function wrapText(ctx,text,maxWidth,font){
+ ctx.font=font;const words=String(text||'').trim().split(/\s+/).filter(Boolean),lines=[];let line='';
+ for(const word of words){const next=line?line+' '+word:word;if(line&&ctx.measureText(next).width>maxWidth){lines.push(line);line=word;}else line=next;}
+ if(line)lines.push(line);return lines;
+}
+function fitText(ctx,text,x,y,maxWidth,maxHeight,options={}){
+ const {size=32,minSize=17,maxSize=size,color=C.white,weight='600',lineHeight=1.2,family='Arial',align='left'}=options;
+ let chosen=size,lines=[];
+ while(chosen>=minSize){const font=weight+' '+chosen+'px '+family;lines=wrapText(ctx,text,maxWidth,font);if(lines.length*chosen*lineHeight<=maxHeight)break;chosen-=1;}
+ if(lines.length*chosen*lineHeight>maxHeight)throw Error('Text cannot fit safely in assigned ad layout: '+String(text).slice(0,80));
+ ctx.save();ctx.fillStyle=color;ctx.font=weight+' '+chosen+'px '+family;ctx.textAlign=align;
+ lines.forEach((line,i)=>ctx.fillText(line,x,y+i*chosen*lineHeight));ctx.restore();
+ return {lines,fontSize:chosen,height:lines.length*chosen*lineHeight,bottom:y+lines.length*chosen*lineHeight};
 }
 function drawLogo(ctx,logo){
- if(logo){
-  const scale=Math.min(142/logo.width,148/logo.height);
-  const w=logo.width*scale,h=logo.height*scale;
-  const x=(W-w)/2,y=28;
-  ctx.save();ctx.shadowColor='rgba(0,0,0,.18)';ctx.shadowBlur=18;ctx.shadowOffsetY=5;
-  ctx.drawImage(logo,x,y,w,h);ctx.restore();
- }else{
-  ctx.fillStyle=C.green;ctx.fillRect(M,48,6,34);ctx.fillStyle=C.white;
-  ctx.font='700 22px Arial';ctx.fillText('UNFOLD DEALS',M+18,74);
- }
+ if(!logo)return;
+ const scale=Math.min(136/logo.width,132/logo.height),w=logo.width*scale,h=logo.height*scale,x=(W-w)/2,y=24;
+ ctx.save();ctx.shadowColor='rgba(0,0,0,.2)';ctx.shadowBlur=16;ctx.shadowOffsetY=4;ctx.drawImage(logo,x,y,w,h);ctx.restore();
 }
-async function compositeOne(intel,item,bgPath,outPath){
+function drawProduct(ctx,product,box){
+ const frame=fitProductFrame(box,product.width,product.height,18),{x,y,w,h,padding}=frame;
+ ctx.save();ctx.shadowColor='rgba(0,0,0,.3)';ctx.shadowBlur=26;ctx.shadowOffsetY=10;
+ rounded(ctx,x,y,w,h,20,'#FFFDF8');ctx.restore();
+ ctx.save();ctx.beginPath();ctx.roundRect(x,y,w,h,20);ctx.clip();contain(ctx,product,x,y,w,h,padding);ctx.restore();
+ ctx.strokeStyle='rgba(16,32,51,.1)';ctx.lineWidth=2;ctx.beginPath();ctx.roundRect(x,y,w,h,20);ctx.stroke();
+ return frame;
+}
+function drawBenefits(ctx,benefits,x,y,width,maxHeight,fontSize=22){
+ const items=(Array.isArray(benefits)?benefits:[]).filter(v=>typeof v==='string'&&v.trim()).slice(0,3);
+ if(!items.length)return y;
+ let yy=y;
+ for(const item of items){
+  ctx.fillStyle=C.green;ctx.beginPath();ctx.arc(x+6,yy-8,6,0,Math.PI*2);ctx.fill();
+  const fit=fitText(ctx,item,x+26,yy,width-26,maxHeight-(yy-y),{size:fontSize,minSize:17,maxSize:fontSize,color:C.white,weight:'600',lineHeight:1.18});
+  yy=fit.bottom+18;
+ }
+ return yy;
+}
+function drawPrice(ctx,price,format,x,y,width){
+ rounded(ctx,x,y,width,112,18,'rgba(5,15,29,.88)');
+ fitText(ctx,price||'Digital download',x+22,y+45,width-44,40,{size:38,minSize:22,color:C.green,weight:'700',lineHeight:1});
+ fitText(ctx,(format||'DIGITAL DOWNLOAD').toUpperCase()+'  •  INSTANT ACCESS',x+22,y+78,width-44,22,{size:16,minSize:12,color:C.white,weight:'600',lineHeight:1});
+}
+function drawCreativeOne(ctx,intel,item,product){
+ // Composition A: editorial hero. Product gets the visual centre; copy and benefits occupy separate bands.
+ fitText(ctx,item.creative.headline,80,220,1040,150,{size:62,minSize:42,color:C.white,weight:'700',lineHeight:1.08});
+ fitText(ctx,intel.productTitle,80,390,1040,58,{size:34,minSize:24,color:'#F5F7FA',weight:'700',lineHeight:1.1});
+ drawProduct(ctx,product,[190,485,820,565]);
+ rounded(ctx,56,1110,1088,310,24,'rgba(5,15,29,.88)');
+ fitText(ctx,item.creative.supportingCopy,92,1170,1016,58,{size:25,minSize:18,color:'#E8EDF2',weight:'500',lineHeight:1.15});
+ drawBenefits(ctx,intel.keyBenefits,96,1260,700,125,21);
+ drawPrice(ctx,intel.price,intel.format,820,1250,280);
+}
+function drawCreativeTwo(ctx,intel,item,product){
+ // Composition B: split editorial layout. Product left; concise campaign copy and price right.
+ rounded(ctx,56,250,1088,1060,28,'rgba(5,15,29,.42)');
+ drawProduct(ctx,product,[76,510,650,540]);
+ fitText(ctx,item.creative.headline,760,345,360,210,{size:48,minSize:32,color:C.white,weight:'700',lineHeight:1.08});
+ fitText(ctx,intel.productTitle,760,585,360,125,{size:28,minSize:21,color:'#F5F7FA',weight:'700',lineHeight:1.15});
+ fitText(ctx,item.creative.supportingCopy,760,735,360,130,{size:21,minSize:17,color:'#E8EDF2',weight:'500',lineHeight:1.18});
+ drawBenefits(ctx,intel.keyBenefits,770,900,340,260,18);
+ drawPrice(ctx,intel.price,intel.format,760,1160,360);
+}
+async function compositeOne(intel,item,bgPath,outPath,index=0){
  const bg=await loadImage(bgPath),productPath=path.resolve(intel.imagePath);
  if(!fs.existsSync(productPath))throw Error('Product image not found: '+productPath);
  const product=await loadImage(productPath),canvas=createCanvas(W,H),ctx=canvas.getContext('2d');
  cover(ctx,bg);
- const c=item.creative||{},l=c.layout||{};
- const productBox=rect(l.product,[610,360,510,650]);
- const copyBox=rect(l.copy,[72,180,500,300]);
- const priceBox=rect(l.price,[72,1260,460,100]);
- const benefitBox=rect(l.benefits,[72,900,490,220]);
- const overlay=Math.max(.12,Math.min(.78,Number(l.darkOverlay)||.28));
- ctx.fillStyle='rgba(5,15,29,'+overlay+')';ctx.fillRect(0,0,W,H);
+ // Keep the generated scene visible. Legibility comes from local panels, not a full-canvas dark wash.
+ ctx.fillStyle='rgba(5,15,29,.16)';ctx.fillRect(0,0,W,H);
  const logoPath=intel.logoPath?path.resolve(intel.logoPath):null;
  const logo=logoPath&&fs.existsSync(logoPath)?await loadImage(logoPath):null;
  drawLogo(ctx,logo);
- const frame=fitProductFrame(productBox,product.width,product.height,16);
- const {x:px,y:py,w:pw,h:ph,padding}=frame;
- // Size the product card to the source artwork's real aspect ratio. A fixed portrait
- // card around a landscape Etsy preview creates large, empty white bands.
- ctx.save();ctx.shadowColor='rgba(0,0,0,.24)';ctx.shadowBlur=28;ctx.shadowOffsetY=10;
- rounded(ctx,px,py,pw,ph,20,'#FFFDF8');ctx.restore();
- ctx.save();ctx.beginPath();ctx.roundRect(px,py,pw,ph,20);ctx.clip();
- contain(ctx,product,px,py,pw,ph,padding);
- ctx.restore();
- ctx.strokeStyle='rgba(16,32,51,.08)';ctx.lineWidth=2;
- ctx.beginPath();ctx.roundRect(px,py,pw,ph,20);ctx.stroke();
- const [cx,cy,cw,ch]=copyBox;
- rounded(ctx,cx-14,cy-55,cw+28,ch+65,18,'rgba(5,15,29,.62)');
- let titleY=cy;
- if(c.headline){titleY=lines(ctx,c.headline,cx,cy,cw,Math.min(58,Math.max(34,Math.floor(ch*.22))),C.white,'700',3,1.12,'Arial')+12;}
- lines(ctx,intel.productTitle,cx,titleY,cw,Math.min(32,Math.max(22,Math.floor(ch*.12))),'#F5F7FA','700',3,1.18,'Arial');
- const supportY=titleY+Math.min(32,Math.max(22,Math.floor(ch*.12)))*3.2;
- if(c.supportingCopy)lines(ctx,c.supportingCopy,cx,supportY,cw,18,'#E5EAF0','400',3,1.2,'Arial');
- const [bx,by,bw,bh]=benefitBox;
- if(Array.isArray(intel.keyBenefits)&&intel.keyBenefits.length){
-  rounded(ctx,bx-12,by-32,bw+24,bh+28,16,'rgba(5,15,29,.66)');
-  let yy=by;for(const benefit of intel.keyBenefits.slice(0,3)){ctx.fillStyle=C.green;ctx.beginPath();ctx.arc(bx+5,yy-7,5,0,Math.PI*2);ctx.fill();yy=lines(ctx,benefit,bx+22,yy,bw-22,19,C.white,'600',2,1.15)+12;if(yy>by+bh)break;}
- }
- const [qx,qy,qw,qh]=priceBox;
- rounded(ctx,qx-12,qy-48,qw+24,qh,16,'rgba(5,15,29,.82)');
- const price=String(intel.price||'Digital download');
- let size=Math.min(54,Math.max(26,Math.floor(qh*.48)));ctx.font='700 '+size+'px Arial';while(ctx.measureText(price).width>qw&&size>18){size-=2;ctx.font='700 '+size+'px Arial';}
- ctx.fillStyle=C.green;ctx.fillText(price,qx,qy+size*.72);
- ctx.fillStyle=C.white;ctx.font='600 15px Arial';ctx.fillText((intel.format||'DIGITAL DOWNLOAD').toUpperCase()+'  •  INSTANT ACCESS',qx,qy+size*.72+28);
+ if(index===0)drawCreativeOne(ctx,intel,item,product);else drawCreativeTwo(ctx,intel,item,product);
  fs.mkdirSync(path.dirname(outPath),{recursive:true});fs.writeFileSync(outPath,canvas.toBuffer('image/png'));return outPath;
 }
-module.exports={compositeOne,fitProductFrame};
+module.exports={compositeOne,fitProductFrame,wrapText,fitText};
