@@ -39,7 +39,7 @@ jobs:
       - name: Install Canvas system dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y libcairo2-dev libjpeg-dev libpango1.0-dev libgif-dev librsvg2-dev
+          sudo apt-get install -y libcairo2-dev libjpeg-dev libpango1.0-dev libgif-dev librsvg2-dev webp
       - run: npm ci
       - name: Run offline checks
         run: npm test
@@ -47,7 +47,8 @@ jobs:
         run: |
           mkdir -p assets
           base64 --decode assets/unfold-deals-logo.webp.b64 > brand-logo.webp
-          file brand-logo.webp
+          dwebp brand-logo.webp -o brand-logo.png
+          file brand-logo.png
       - name: Download optional brand logo
         if: ${{ inputs.logo_url != '' }}
         env:
@@ -71,14 +72,14 @@ jobs:
           set -euo pipefail
           if [ -n "$PRODUCT_URL" ]; then
             echo "Mode: Etsy API (key only)"
-            npm run generate:ai -- --url "$PRODUCT_URL" --logo "$PWD/brand-logo.webp" 2>&1 | tee generation.log
+            npm run generate:ai -- --url "$PRODUCT_URL" --logo "$PWD/brand-logo.png" 2>&1 | tee generation.log
           else
             echo "Mode: manual product details fallback"
             if [ -z "$PRODUCT_TITLE" ] || [ -z "$PRODUCT_IMAGE_URL" ]; then
               echo "Manual mode requires product_title and product_image_url."
               exit 1
             fi
-            npm run generate:ai -- --title "$PRODUCT_TITLE" --description "$PRODUCT_DESCRIPTION" --price "$PRODUCT_PRICE" --image-url "$PRODUCT_IMAGE_URL" --logo "$PWD/brand-logo.webp" 2>&1 | tee generation.log
+            npm run generate:ai -- --title "$PRODUCT_TITLE" --description "$PRODUCT_DESCRIPTION" --price "$PRODUCT_PRICE" --image-url "$PRODUCT_IMAGE_URL" --logo "$PWD/brand-logo.png" 2>&1 | tee generation.log
           fi
           RUN_ID="$(sed -n 's/^Run ID for validation: //p' generation.log | tail -n 1)"
           if [ -z "$RUN_ID" ]; then echo "Could not find generation Run ID"; exit 1; fi
