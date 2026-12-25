@@ -1,49 +1,67 @@
 # Unfold Deals — AI Advertising Creative Generator
 
-Generate **two product-specific Etsy advertising creatives** from a public Etsy listing URL. GPT analyses listing copy and the main product image, creates two distinct campaign concepts, and FLUX creates the photographic scenes. Node Canvas overlays the exact listing image and legible promotional copy.
+Generate **two product-specific Etsy advertising creatives** from a public Etsy listing URL. The workflow retrieves the listing and its primary product image, uses Cloudflare Workers AI for product analysis, Cloudflare FLUX for photographic scene generation, and Node Canvas to composite the original product image, promotional copy, and Unfold Deals branding.
 
-## Workflow
+## Current proof-of-concept workflow
 
-1. Enter a public Etsy listing URL in the GitHub Actions **Generate Unfold Deals Ads** workflow.
-2. The workflow retrieves public listing metadata and the primary image from Etsy.
-3. OpenAI analyses the listing text and image, then returns exactly two original creative concepts and layout coordinates.
-4. Cloudflare Workers AI FLUX generates the two background scenes.
-5. Canvas composites the real product screenshot, headline, benefits, price, and Unfold Deals branding.
-6. Validation checks both PNGs, dimensions, readability, and uniqueness. Final files and campaign analysis are uploaded as an artifact.
+1. Start the GitHub Actions **Generate Unfold Deals Ads** workflow manually and provide a public Etsy listing URL.
+2. Retrieve public Etsy listing metadata and the primary product image using the Etsy API key-only read path.
+3. Analyse the product with Cloudflare Workers AI.
+4. Generate two distinct, product-specific photographic backgrounds with Cloudflare FLUX.
+5. Use Node Canvas to place the original product image, copy, and official Unfold Deals logo into two deterministic ad compositions.
+6. Run offline checks and validate the generated outputs.
+7. Upload the two final PNGs and campaign analysis as a GitHub Actions artifact.
 
-Etsy may restrict automated access. The workflow does not bypass CAPTCHA or access controls. If the listing page does not expose its title or image, generation stops with an actionable error.
+The current output is exactly two 1200 × 1500 PNG creatives per successful run. The scenes and campaign concepts are generated from the product; the composition engine controls the final layout rather than trusting arbitrary AI-provided coordinates.
 
-## Requirements
+Etsy may restrict automated access. The workflow does not bypass CAPTCHA or access controls. If the listing cannot be retrieved, generation stops with an actionable error.
+
+## Requirements and GitHub Actions secrets
 
 - Node.js 20+
-- Cloudflare account and Workers AI API token
-- OpenAI API key with API access
+- Cloudflare account with Workers AI access
 
-## GitHub Actions secrets
+Configure these repository secrets:
 
-Configure repository secrets: \`OPENAI_API_KEY\`, \`CLOUDFLARE_ACCOUNT_ID\`, and \`CLOUDFLARE_API_TOKEN\`.
+- `CLOUDFLARE_ACCOUNT_ID`
+- `CLOUDFLARE_API_TOKEN`
+- `ETSY_KEYSTRING`
+- `ETSY_SHARED_SECRET`
 
-API usage is billed by the respective providers. Syntax checks do not call OpenAI or FLUX. Running the manual generation workflow does.
+The generation workflow uses Cloudflare Workers AI; an OpenAI API key is not required by the current workflow.
+
+Provider usage may be billable. Offline checks do not call the AI providers. Manually running the generation workflow does.
 
 ## Run locally
 
-\`\`\`bash
+```bash
 npm ci
-export OPENAI_API_KEY="..."
 export CLOUDFLARE_ACCOUNT_ID="..."
 export CLOUDFLARE_API_TOKEN="..."
+export ETSY_KEYSTRING="..."
+export ETSY_SHARED_SECRET="..."
 npm run generate:ai -- --url "https://www.etsy.com/listing/..."
-\`\`\`
+```
 
-Optional logo: add \`--logo "/path/to/logo.png"\`. Validate with \`npm run validate:ai -- --run-id YOUR_RUN_ID\`.
+Optional logo: add `--logo "/path/to/logo.png"`. Validate a run with `npm run validate:ai -- --run-id YOUR_RUN_ID`.
 
 ## Output
 
-- Backgrounds: \`storage/backgrounds/RUN_ID/\`
-- Two final 1200 × 1500 PNGs and \`campaign-analysis.json\`: \`storage/final/RUN_ID/\`
+- Backgrounds: `storage/backgrounds/RUN_ID/`
+- Final images and `campaign-analysis.json`: `storage/final/RUN_ID/`
 
-Each run creates exactly two images. Scenes, art direction, copy, and composition are generated from the actual product, not a fixed five-layout set.
+GitHub Actions uploads the final directory as an artifact. The workflow artifact currently has a 14-day retention period.
 
 ## Security
 
-Keep API keys in secrets or environment variables. Only public HTTPS Etsy listing URLs are accepted; image downloads are restricted to Etsy's image CDN. Etsy access checks are respected.
+- Keep API credentials in GitHub Actions secrets or local environment variables.
+- Only public HTTPS Etsy listing URLs are accepted.
+- Image downloads are restricted to Etsy's image CDN.
+- The workflow respects Etsy access controls.
+- Do not commit API keys, tokens, or private user data.
+
+## Project status and next milestone
+
+The image-generation proof of concept has passed its end-to-end GitHub Actions run. See [Phase 0 POC closeout and next-phase plan](docs/phase-0-poc-closeout.md).
+
+The next phase is architecture and technical verification for a secure user-facing service. Hosting, authentication, private file delivery, history, and LinkedIn publishing are not implemented by this repository's current POC workflow. Do not treat them as production-ready until separately designed, tested, and approved.
