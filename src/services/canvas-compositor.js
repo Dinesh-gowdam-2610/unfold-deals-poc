@@ -1,7 +1,7 @@
 const fs=require('fs'),path=require('path');
 const {createCanvas,loadImage}=require('canvas');
 const W=1200,H=1500;
-const C={white:'#FFFFFF',ink:'#102033',green:'#10B981,cream:'#F7F5EF'};
+const C={white:'#FFFFFF',ink:'#102033',green:'#10B981',cream:'#F7F5EF'};
 function rounded(ctx,x,y,w,h,r,fill){ctx.fillStyle=fill;ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill();}
 function cover(ctx,img){const s=Math.max(W/img.width,H/img.height),w=img.width*s,h=img.height*s;ctx.drawImage(img,(W-w)/2,(H-h)/2,w,h);}
 function contain(ctx,img,x,y,w,h,pad=12){const s=Math.min((w-pad*2)/img.width,(h-pad*2)/img.height),dw=img.width*s,dh=img.height*s;ctx.drawImage(img,x+(w-dw)/2,y+(h-dh)/2,dw,dh);}
@@ -62,7 +62,7 @@ function drawCreativeOne(ctx,intel,item,product){
  drawProduct(ctx,product,[190,485,820,565]);
  rounded(ctx,56,1110,1088,310,24,'rgba(5,15,29,.88)');
  fitText(ctx,item.creative.supportingCopy,92,1170,1016,58,{size:25,minSize:18,color:'#E8EDF2',weight:'500',lineHeight:1.15});
- drawBenefits(ctx,intel.keyBenefits,96,1260,700,125,21);
+ drawBenefits(ctx,intel.keyBenefits,96,1250,700,190,20);
  drawPrice(ctx,intel.price,intel.format,820,1250,280);
 }
 function drawCreativeTwo(ctx,intel,item,product){
