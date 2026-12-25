@@ -79,7 +79,7 @@ jobs:
               echo "Manual mode requires product_title and product_image_url."
               exit 1
             fi
-            npm run generate:ai -- --title "$PRODUCT_TITLE" --description "$PRODUCT_DESCRIPTION" --price "$PRODUCT_PRICE" --image-url "$PRODUCT_IMAGE_URL" --logo "$PWD/brand-logo.webp" 2>&1 | tee generation.log
+            npm run generate:ai -- --title "$PRODUCT_TITLE" --description "$PRODUCT_DESCRIPTION" --price "$PRODUCT_PRICE" --image-url "$PRODUCT_IMAGE_URL" --logo "$PWD/brand-logo.png" 2>&1 | tee generation.log
           fi
           RUN_ID="$(sed -n 's/^Run ID for validation: //p' generation.log | tail -n 1)"
           if [ -z "$RUN_ID" ]; then echo "Could not find generation Run ID"; exit 1; fi
